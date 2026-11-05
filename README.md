@@ -1,89 +1,37 @@
 # Java2 Kviz
 
-Kviz za jednog ili dva igrača (mrežna igra), projektni zadatak iz kolegija **Programiranje u Javi 2**.
+Kviz za jednog ili dva igrača, projektni zadatak iz kolegija **Programiranje u Javi 2**.
 
 Autor: **Ante Bubalo**
 
-## Pokretanje
+## Pokretanje (IntelliJ IDEA)
 
-Potrebno: **JDK 17 ili noviji** i Maven (IntelliJ ima ugrađen Maven).
+Projekt koristi **JDK 21**. Run konfiguracije su već u mapi `.run`:
 
-**IntelliJ IDEA:** `File → Open` → odaberi mapu `Java2Kviz` (ili `pom.xml`) → *Open as Project*.
-Pričekaj da Maven skine ovisnosti, zatim pokreni `hr.algebra.kviz.KvizApplication` (zelena strelica pokraj `main`).
-Može i iz Maven panela: `Plugins → javafx → javafx:run`.
-
-**Iz terminala:** `mvn clean javafx:run`
-
-### Mrežna igra na jednom računalu
-1. Pokreni aplikaciju dvaput. Za drugu instancu u IntelliJ-u uključi
-   `Run → Edit Configurations → Modify options → Allow multiple instances`.
-2. Prva pokrenuta instanca sama pokreće RMI server (lobby i chat) na portu iz postavki (zadano 1099).
-3. U prvoj instanci upiši nadimak i klikni **Otvori igru**.
-4. U drugoj instanci upiši **drugi** nadimak, odaberi igru s popisa i klikni **Pridruži se**.
-
-### Mrežna igra na dva računala
-1. Na računalu A pokreni igru (ono postaje RMI server) i otvori igru.
-2. Na računalu B u **Postavkama** upiši IP adresu računala A kao *RMI server* i spremi.
-3. Na B odaberi igru i pridruži se. Ako Windows pita za vatrozid, dopusti pristup (privatna mreža).
-
-RMI server se može pokrenuti i samostalno: klasa `hr.algebra.kviz.rmi.RmiServer`.
-
-### Datoteke koje igra stvara (u mapi projekta)
-| Datoteka | Sadržaj |
+| Konfiguracija | Što pokreće |
 |---|---|
-| `config/game-config.xml` | postavke igre (XML, DOM) |
-| `replay/last-game.xml` | potezi zadnje partije (XML, zapisuje se nakon svakog poteza) |
-| `saves/savegame.ser` | spremljena igra (serijalizacija) |
-| `data/leaderboard.ser` | ljestvica (serijalizacija) |
-| `docs/dokumentacija.html` | dokumentacija generirana Reflectionom |
+| `Kviz - jedan igrac` | igra za jednog igrača (argument `SINGLE_PLAYER`) |
+| `RMI server` | RMI registry s chat servisom (`hr.algebra.kviz.rmi.RmiServer`) |
+| `Kviz - Igrac 1` | igrač 1 (argument `PLAYER_1`) |
+| `Kviz - Igrac 2` | igrač 2 (argument `PLAYER_2`) |
+
+Za igru u dvoje: pokreni **RMI server**, zatim **Igrača 1** i **Igrača 2**.
+Igrač 1 klikne *Igra → Nova igra*: pitanja se šalju Igraču 2 i igra počinje kod oba igrača.
+
+Portovi i adresa nalaze se u `conf/app.conf`. Za igru na dva računala `host.name` postavi na IP adresu drugog računala.
+
+## Pravila
+
+- Točan odgovor nosi 500 bodova i do 500 bodova bonusa za brzinu. Netočan odgovor ili isteklo vrijeme nose 0 bodova.
+- U igri za dvoje sljedeće pitanje dolazi kad oba igrača odgovore ili kad istekne vrijeme.
+- Spremanje i učitavanje igre postoje samo u igri za jednog igrača.
 
 ## Što je gdje (po ishodima učenja)
 
-### I1–I3: game engine, hijerarhija klasa, JavaFX, MVC, obavještavanje o promjenama
-- **Hijerarhija podatkovnih klasa** (`model`):
-  - `Question` (apstraktna, `sealed`) → `MultipleChoiceQuestion`, `TrueFalseQuestion`
-  - `Player` (apstraktna, `sealed`) → `LocalPlayer`, `RemotePlayer`
-  - `GameMessage` (`sealed interface`) → `HelloMessage`, `StartGameMessage`, `AnswerMessage`, `ByeMessage` (recordi)
-  - recordi `Answer`, `GameState`, `LeaderboardEntry`, `PlayerInfo`, `ChatMessage`
-- **Game engine**: `engine/GameEngine` sadrži sva pravila igre: tijek pitanja, odbrojavanje, bodovanje
-  (`ScoreCalculator`), čekanje protivnika, pauzu i snimku stanja. Ne zna ništa o ekranima.
-- **MVC**: model = `model` + `engine`, view = FXML datoteke u `resources/.../view`, controller = `controller`.
-  Kontroleri ne sadrže pravila igre, samo prosljeđuju klikove engineu.
-- **Automatsko obavještavanje**: engine izlaže stanje kao JavaFX `Property` (`currentQuestion`, `secondsLeft`,
-  `localScore`, `phase`...). `GameController` ih veže **bindingom** (`bind`, `Bindings.createStringBinding`,
-  `Bindings.when`), a koristi i **listenere** (`addListener`). Ljestvica je `ObservableList` vezana na `TableView`.
-  U lobbyju je `disableProperty` gumba vezan na stanje forme.
-
-### I4: višedretvenost
-- `javafx.concurrent.Task`: asinkrono učitavanje pitanja (`QuestionService`), spajanje na mrežu, generiranje dokumentacije, učitavanje replaya
-- `ScheduledService`: osvježavanje liste otvorenih igara (lobby) i chata
-- `ScheduledExecutorService`: odbrojavanje vremena za odgovor u `GameEngine`; rezultat se vraća u JavaFX dretvu (`Platform::runLater`)
-- `CompletableFuture`: Save/Load, ljestvica, prihvat protivnika (`GameHost`)
-- `ExecutorService` s daemon dretvama: `service/AppExecutors`; jedna sekvencijalna dretva čuva redoslijed zapisa u replay
-- sinkronizacija: `synchronized` slanje na socketu i zapisi u XML, `volatile` handleri, `ConcurrentHashMap` i `CopyOnWriteArrayList` u RMI servisima
-
-### I5: serijalizacija i dokumentacija
-- **Save/Load**: tipka *Spremi* u igri za jednog igrača → `SaveGameService` serijalizira `GameState`.
-  Izbornik *Učitaj igru* deserijalizira stanje i nastavlja od prvog neodgovorenog pitanja (`GameEngine.restore`).
-- **Dokumentacija**: `docs/DocumentationGenerator` preko Reflection API-ja čita sve klase, polja, konstruktore,
-  metode, parametre, iznimke, `sealed`/`permits` i komponente recorda.
-  Poslovna logika označena je vlastitom anotacijom `@GameDoc` (`RetentionPolicy.RUNTIME`) i istaknuta u HTML-u.
-
-### I6: mreža, JNDI i RMI
-- **TCP socketi**: `network/GameHost` (`ServerSocket`), `GameClient`, `GameConnection` (posebna dretva čita poruke).
-  Potezi se šalju kao serijalizirani `AnswerMessage` objekti.
-- **RMI**: `rmi/LobbyService` (odabir suigrača: domaćin objavi igru, gost bira s popisa) i `rmi/ChatService` (chat tijekom igre).
-- **JNDI**: `rmi/RemoteServices` servise traži preko JNDI konteksta (`InitialContext` s `RegistryContextFactory`,
-  `PROVIDER_URL = rmi://host:port`), a ne izravno preko RMI registryja.
-
-### I7: XML (SAX i DOM)
-- **Konfiguracija igre** u `config/game-config.xml`: `xml/ConfigRepository` (DOM). Čitanje je dinamičko:
-  postavke se prepoznaju po atributu `key` preko tablice, a nepoznati ključevi se preskaču. Uređuje se na ekranu *Postavke*.
-- **Replay**: `xml/ReplayRecorder` (DOM) dopisuje potez u `replay/last-game.xml` **nakon svakog odgovora**,
-  a `xml/ReplayReader` (SAX) ga čita za prikaz.
-- **Baza pitanja** `questions.xml` čita se SAX parserom (`xml/QuestionXmlLoader`).
-
-## Pravila igre
-- Točan odgovor nosi 500 bodova i do 500 bodova bonusa za brzinu. Netočan ili zakašnjeli odgovor nosi 0 bodova.
-- U mrežnoj igri sljedeće pitanje dolazi tek kad oba igrača odgovore ili im istekne vrijeme.
-- Pauza i spremanje postoje samo u igri za jednog igrača, jer u mrežnoj igri vrijeme teče za oba igrača.
+| Ishod | Gdje |
+|---|---|
+| **I1–I3** hijerarhija klasa, JavaFX, MVC | `Question` → `MultipleChoiceQuestion`, `TrueFalseQuestion`; model u `model`, prikaz u `MainScreen.fxml`, logika u `KvizMainController` i `GameUtils` |
+| **I4** dretve i sinkronizacija | server dretva i dretva po klijentu (`KvizApplication`), učitavanje pitanja u novoj dretvi, `SaveTheLastGameMoveThread` / `ReadTheLastGameMoveThread` s `wait()` / `notifyAll()`, `Timeline` za odbrojavanje i osvježavanje, `Platform.runLater` |
+| **I5** serijalizacija i dokumentacija | `GameUtils.saveGame` / `loadGame` (`game/save.dat`), `DocumentationUtils` (Reflection → `doc/documentation.html`) |
+| **I6** mreža, RMI, JNDI | socketi u `KvizApplication` (šalju se `GameState` i `GameMove`), RMI chat u paketu `rmi`, JNDI čitanje `conf/app.conf` u `ConfigurationReader` |
+| **I7** XML (DOM i SAX) | `XmlUtils` (DOM): potezi za replay u `xml/gameMoves.xml` s DTD provjerom i postavke u `xml/gameConfiguration.xml`; `QuestionUtils` (SAX): baza pitanja `questions.xml` |

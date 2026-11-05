@@ -4,8 +4,13 @@ target/
 out/
 
 # datoteke koje aplikacija stvara pri radu
+game/
+dat/
+doc/
+xml/gameMoves.xml
+
+# stara verzija projekta
 config/
 saves/
 data/
 replay/
-docs/

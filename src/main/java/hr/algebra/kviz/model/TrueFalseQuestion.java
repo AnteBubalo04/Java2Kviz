@@ -1,29 +1,20 @@
 package hr.algebra.kviz.model;
 
-import hr.algebra.kviz.annotation.GameDoc;
-
-import java.io.Serial;
 import java.util.List;
 
-@GameDoc("Pitanje s odgovorom Tocno/Netocno.")
-public final class TrueFalseQuestion extends Question {
+/**
+ * Tvrdnja na koju se odgovara s "Točno" ili "Netočno".
+ */
+public class TrueFalseQuestion extends Question {
 
-    @Serial
-    private static final long serialVersionUID = 1L;
-
-    public static final String TYPE = "truefalse";
     public static final String TRUE = "Točno";
     public static final String FALSE = "Netočno";
 
-    private final boolean statementTrue;
+    private boolean statementTrue;
 
-    public TrueFalseQuestion(int id, String text, String category, boolean statementTrue) {
-        super(id, text, category);
+    public TrueFalseQuestion(String text, String category, boolean statementTrue) {
+        super(text, category);
         this.statementTrue = statementTrue;
-    }
-
-    public boolean isStatementTrue() {
-        return statementTrue;
     }
 
     @Override
@@ -34,10 +25,5 @@ public final class TrueFalseQuestion extends Question {
     @Override
     public String getCorrectAnswer() {
         return statementTrue ? TRUE : FALSE;
-    }
-
-    @Override
-    public String getType() {
-        return TYPE;
     }
 }
