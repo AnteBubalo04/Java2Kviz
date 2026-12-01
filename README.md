@@ -6,7 +6,7 @@ Autor: **Ante Bubalo**
 
 ## Pokretanje (IntelliJ IDEA)
 
-Projekt koristi **JDK 21**. Run konfiguracije su već u mapi `.run`:
+Projekt koristi **JDK 25** i **JavaFX 25**. Maven nije potrebno instalirati (koristi se Maven Wrapper: `./mvnw javafx:run`). Run konfiguracije su već u mapi `.run`:
 
 | Konfiguracija | Što pokreće |
 |---|---|
