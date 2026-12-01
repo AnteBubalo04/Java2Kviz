@@ -3,88 +3,47 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.scene.text.*?>
 
-<BorderPane prefHeight="750.0" prefWidth="700.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="hr.algebra.kviz.controller.KvizMainController">
+<BorderPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="hr.algebra.kviz.controller.KvizMainController"
+            styleClass="root-pane" stylesheets="@kviz.css" prefWidth="700" prefHeight="760">
     <top>
         <MenuBar>
-            <menus>
-                <Menu mnemonicParsing="false" text="Igra">
-                    <items>
-                        <MenuItem fx:id="newGameMenuItem" mnemonicParsing="false" onAction="#startNewGame" text="Nova igra"/>
-                        <MenuItem fx:id="saveGameMenuItem" mnemonicParsing="false" onAction="#saveGame" text="Spremi"/>
-                        <MenuItem fx:id="loadGameMenuItem" mnemonicParsing="false" onAction="#loadGame" text="Učitaj"/>
-                        <MenuItem mnemonicParsing="false" onAction="#replayGame" text="Replay"/>
-                        <SeparatorMenuItem/>
-                        <MenuItem mnemonicParsing="false" onAction="#changeSettings" text="Postavke"/>
-                    </items>
-                </Menu>
-                <Menu mnemonicParsing="false" text="Dokumentacija">
-                    <items>
-                        <MenuItem mnemonicParsing="false" onAction="#generateDocumentation" text="Generiraj"/>
-                    </items>
-                </Menu>
-            </menus>
+            <Menu text="Igra">
+                <MenuItem fx:id="newGameMenuItem" onAction="#newGame" text="Nova igra"/>
+                <MenuItem fx:id="saveGameMenuItem" onAction="#saveGame" text="Spremi igru"/>
+                <MenuItem fx:id="loadGameMenuItem" onAction="#loadGame" text="Učitaj igru"/>
+                <MenuItem onAction="#replayGame" text="Replay zadnje igre"/>
+                <SeparatorMenuItem/>
+                <MenuItem onAction="#changeSettings" text="Postavke"/>
+            </Menu>
+            <Menu text="Dokumentacija">
+                <MenuItem onAction="#generateDocumentation" text="Generiraj"/>
+            </Menu>
         </MenuBar>
     </top>
     <center>
-        <VBox alignment="TOP_CENTER" spacing="12.0">
-            <padding>
-                <Insets bottom="10.0" left="40.0" right="40.0" top="20.0"/>
-            </padding>
-            <HBox spacing="40.0" alignment="CENTER">
+        <VBox styleClass="quiz-pane" spacing="12">
+            <HBox styleClass="info-bar" spacing="40">
                 <Label fx:id="questionNumberLabel"/>
-                <Label fx:id="timeLabel">
-                    <font>
-                        <Font name="System Bold" size="16.0"/>
-                    </font>
-                </Label>
+                <Label fx:id="timeLabel" styleClass="time-label"/>
                 <Label fx:id="scoreLabel"/>
             </HBox>
-            <Label fx:id="questionLabel" alignment="CENTER" maxWidth="Infinity" minHeight="90.0" textAlignment="CENTER" wrapText="true">
-                <font>
-                    <Font size="20.0"/>
-                </font>
-            </Label>
-            <Button fx:id="answerButton1" maxWidth="Infinity" mnemonicParsing="false" onAction="#answerButtonPressed" prefHeight="45.0">
-                <font>
-                    <Font size="16.0"/>
-                </font>
-            </Button>
-            <Button fx:id="answerButton2" maxWidth="Infinity" mnemonicParsing="false" onAction="#answerButtonPressed" prefHeight="45.0">
-                <font>
-                    <Font size="16.0"/>
-                </font>
-            </Button>
-            <Button fx:id="answerButton3" maxWidth="Infinity" mnemonicParsing="false" onAction="#answerButtonPressed" prefHeight="45.0">
-                <font>
-                    <Font size="16.0"/>
-                </font>
-            </Button>
-            <Button fx:id="answerButton4" maxWidth="Infinity" mnemonicParsing="false" onAction="#answerButtonPressed" prefHeight="45.0">
-                <font>
-                    <Font size="16.0"/>
-                </font>
-            </Button>
-            <Label fx:id="resultLabel" wrapText="true">
-                <font>
-                    <Font name="System Bold" size="16.0"/>
-                </font>
-            </Label>
-            <Label fx:id="theLastGameMoveLabel"/>
+            <Label fx:id="questionLabel" styleClass="question-label" wrapText="true" maxWidth="Infinity"/>
+            <!-- svi gumbi koriste isti handler; kliknuti gumb dohvaća se iz događaja -->
+            <VBox fx:id="answerBox" spacing="10">
+                <Button styleClass="answer-button" onAction="#onAnswer" maxWidth="Infinity"/>
+                <Button styleClass="answer-button" onAction="#onAnswer" maxWidth="Infinity"/>
+                <Button styleClass="answer-button" onAction="#onAnswer" maxWidth="Infinity"/>
+                <Button styleClass="answer-button" onAction="#onAnswer" maxWidth="Infinity"/>
+            </VBox>
+            <Label fx:id="resultLabel" styleClass="result-label" wrapText="true"/>
         </VBox>
     </center>
     <bottom>
-        <VBox spacing="6.0">
-            <padding>
-                <Insets bottom="15.0" left="40.0" right="40.0"/>
-            </padding>
-            <HBox spacing="10.0">
-                <TextField fx:id="chatMessageTextField" onAction="#sendChatMessage" HBox.hgrow="ALWAYS"/>
-                <Button fx:id="chatMessageButton" mnemonicParsing="false" onAction="#sendChatMessage" text="Pošalji"/>
-            </HBox>
-            <TextArea fx:id="chatMessageTextArea" editable="false" prefHeight="120.0"/>
+        <VBox>
+            <fx:include fx:id="chat" source="Chat.fxml"/>
+            <Label fx:id="statusLabel" styleClass="status-bar" maxWidth="Infinity"/>
         </VBox>
     </bottom>
 </BorderPane>

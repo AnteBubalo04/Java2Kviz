@@ -1,37 +1,52 @@
 # Java2 Kviz
 
-Kviz za jednog ili dva igrača, projektni zadatak iz kolegija **Programiranje u Javi 2**.
+Kviz za jednog ili dva igrača (mrežna igra), projektni zadatak iz kolegija **Programiranje u Javi 2**.
 
 Autor: **Ante Bubalo**
 
-## Pokretanje (IntelliJ IDEA)
+## Pokretanje
 
-Projekt koristi **JDK 25** i **JavaFX 25**. Maven nije potrebno instalirati (koristi se Maven Wrapper: `./mvnw javafx:run`). Run konfiguracije su već u mapi `.run`:
+Potrebno: **JDK 25**. Maven nije potrebno instalirati (koristi se Maven Wrapper).
+
+**IntelliJ IDEA:** *File → Open* → `pom.xml` → *Open as Project*. Run konfiguracije su već u mapi `.run`:
 
 | Konfiguracija | Što pokreće |
 |---|---|
-| `Kviz - jedan igrac` | igra za jednog igrača (argument `SINGLE_PLAYER`) |
-| `RMI server` | RMI registry s chat servisom (`hr.algebra.kviz.rmi.RmiServer`) |
-| `Kviz - Igrac 1` | igrač 1 (argument `PLAYER_1`) |
-| `Kviz - Igrac 2` | igrač 2 (argument `PLAYER_2`) |
+| `Kviz - jedan igrac` | igra za jednog igrača |
+| `Kviz - Igrac 1` | igrač 1 (ujedno i RMI poslužitelj chata) |
+| `Kviz - Igrac 2` | igrač 2 |
 
-Za igru u dvoje: pokreni **RMI server**, zatim **Igrača 1** i **Igrača 2**.
-Igrač 1 klikne *Igra → Nova igra*: pitanja se šalju Igraču 2 i igra počinje kod oba igrača.
+**Iz terminala** (svaki igrač u svom terminalu, redoslijed pokretanja nije bitan):
 
-Portovi i adresa nalaze se u `conf/app.conf`. Za igru na dva računala `host.name` postavi na IP adresu drugog računala.
+```bash
+./mvnw javafx:run                            # jedan igrač
+./mvnw javafx:run -Djavafx.args=PLAYER_1
+./mvnw javafx:run -Djavafx.args=PLAYER_2
+```
 
-## Pravila
+Testovi: `./mvnw verify`
 
-- Točan odgovor nosi 500 bodova i do 500 bodova bonusa za brzinu. Netočan odgovor ili isteklo vrijeme nose 0 bodova.
-- U igri za dvoje sljedeće pitanje dolazi kad oba igrača odgovore ili kad istekne vrijeme.
-- Spremanje i učitavanje igre postoje samo u igri za jednog igrača.
+Adresa i portovi su u `conf/app.conf`. Za igru na dva računala `host.name` postavi na IP adresu računala Igrača 1.
 
-## Što je gdje (po ishodima učenja)
+## Kako se igra
 
-| Ishod | Gdje |
-|---|---|
-| **I1–I3** hijerarhija klasa, JavaFX, MVC | `Question` → `MultipleChoiceQuestion`, `TrueFalseQuestion`; model u `model`, prikaz u `MainScreen.fxml`, logika u `KvizMainController` i `GameUtils` |
-| **I4** dretve i sinkronizacija | server dretva i dretva po klijentu (`KvizApplication`), učitavanje pitanja u novoj dretvi, `SaveTheLastGameMoveThread` / `ReadTheLastGameMoveThread` s `wait()` / `notifyAll()`, `Timeline` za odbrojavanje i osvježavanje, `Platform.runLater` |
-| **I5** serijalizacija i dokumentacija | `GameUtils.saveGame` / `loadGame` (`game/save.dat`), `DocumentationUtils` (Reflection → `doc/documentation.html`) |
-| **I6** mreža, RMI, JNDI | socketi u `KvizApplication` (šalju se `GameState` i `GameMove`), RMI chat u paketu `rmi`, JNDI čitanje `conf/app.conf` u `ConfigurationReader` |
-| **I7** XML (DOM i SAX) | `XmlUtils` (DOM): potezi za replay u `xml/gameMoves.xml` s DTD provjerom i postavke u `xml/gameConfiguration.xml`; `QuestionUtils` (SAX): baza pitanja `questions.xml` |
+1. Pokreni oba igrača. U statusnoj traci piše „Protivnik je spojen“.
+2. **Bilo koji igrač** odabere *Igra → Nova igra*. Oba igrača dobivaju ista pitanja.
+3. Svaki igrač odabere odgovor. Rezultat se **ne prikazuje odmah**: kad odgovore oba igrača
+   (ili istekne vrijeme), obojici se u isto vrijeme prikažu točan odgovor i bodovi.
+4. Nakon 3 sekunde slijedi sljedeće pitanje. Na kraju se prikazuje pobjednik.
+5. Chat na dnu ekrana radi prije, za vrijeme i nakon igre.
+
+Bodovi: točan odgovor donosi 500 bodova i do 500 bodova za brzinu. Netočan odgovor ili isteklo vrijeme donose 0.
+
+## Gdje je što (ishodi učenja)
+
+| Ishod | Što je napravljeno | Gdje |
+|---|---|---|
+| I1–I3 | hijerarhija pitanja (`Question` → `MultipleChoiceQuestion`, `TrueFalseQuestion`), model igre s JavaFX properties, MVC, bindingi, CSS pseudo-klase | `model/`, `controller/`, `kviz.css` |
+| I4 | mreža u virtualnim nitima, učitavanje u pozadini (`CompletableFuture`), zapis poteza u jednoj niti uz `ReentrantLock` | `network/`, `utils/BackgroundTasks`, `repository/GameMoveRepository` |
+| I5 | spremanje i učitavanje igre serijalizacijom (`game/save.dat`), HTML dokumentacija refleksijom (`doc/documentation.html`) | `repository/GameStateRepository`, `documentation/` |
+| I6 | jedna trajna TCP veza s ponovnim spajanjem i `ObjectInputFilter`; chat preko RMI-ja koji se pronalazi JNDI-jem; konfiguracija preko JNDI-ja | `network/`, `chat/`, `jndi/` |
+| I7 | pitanja se čitaju SAX parserom; postavke se čitaju i zapisuju DOM-om; potezi se zapisuju DOM-om i provjeravaju DTD-om (replay) | `repository/`, `xml/` |
+
+Datoteke koje aplikacija stvara pri radu (`game/`, `doc/`, `xml/gameMoves-*.xml`) nisu u repozitoriju.

@@ -1,0 +1,63 @@
+/* Izgled ekrana kviza; boje i razmaci su ovdje, a ne u FXML-u ili Java kodu */
+.root-pane {
+    -kviz-accent: #c2185b;
+    -kviz-dark: #1e1e1e;
+    -fx-background-color: white;
+}
+
+.quiz-pane {
+    -fx-padding: 20 40 10 40;
+}
+
+.info-bar {
+    -fx-alignment: center;
+}
+
+.time-label {
+    -fx-font-size: 16;
+    -fx-font-weight: bold;
+    -fx-text-fill: -kviz-accent;
+}
+
+.question-label {
+    -fx-font-size: 20;
+    -fx-alignment: center;
+    -fx-text-alignment: center;
+    -fx-min-height: 90;
+}
+
+.answer-button {
+    -fx-font-size: 16;
+    -fx-pref-height: 45;
+    -fx-cursor: hand;
+}
+
+/* pseudo-klase koje kontroler uključuje nakon otkrivanja rezultata */
+.answer-button:correct {
+    -fx-background-color: #2e7d32;
+    -fx-text-fill: white;
+}
+
+.answer-button:wrong {
+    -fx-background-color: #c62828;
+    -fx-text-fill: white;
+}
+
+.result-label {
+    -fx-font-size: 16;
+    -fx-font-weight: bold;
+}
+
+.chat-pane {
+    -fx-padding: 0 40 10 40;
+}
+
+.chat-title {
+    -fx-font-weight: bold;
+}
+
+.status-bar {
+    -fx-padding: 6 12;
+    -fx-background-color: #f0f0f0;
+    -fx-text-fill: -kviz-dark;
+}

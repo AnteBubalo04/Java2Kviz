@@ -2,44 +2,54 @@ package hr.algebra.kviz.jndi;
 
 import javax.naming.Context;
 import javax.naming.NamingException;
-import java.io.FileReader;
 import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Hashtable;
 import java.util.Properties;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 /**
- * Čita conf/app.conf preko JNDI-ja: datoteku ne otvaramo izravno, nego je tražimo
- * po imenu ("app.conf") u JNDI kontekstu koji pokazuje na mapu conf.
+ * Čita conf/app.conf preko JNDI-ja: datoteku ne otvaramo izravno, nego je po imenu ("app.conf")
+ * tražimo u JNDI kontekstu koji pokazuje na mapu conf.
  */
-public class ConfigurationReader {
+public final class ConfigurationReader {
 
-    private static final Logger logger = Logger.getLogger(ConfigurationReader.class.getName());
-    private static Properties properties;
+    private static final String CONFIGURATION_FILE = "app.conf";
 
-    private ConfigurationReader() {
+    private final Properties properties;
+
+    private ConfigurationReader(Properties properties) {
+        this.properties = properties;
     }
 
-    static {
-        properties = new Properties();
+    /** Baca iznimku s jasnom porukom ako datoteka ne postoji ili je nije moguće pročitati. */
+    public static ConfigurationReader load() throws NamingException, IOException {
+        Hashtable<String, String> environment = new Hashtable<>();
+        environment.put(Context.INITIAL_CONTEXT_FACTORY, "com.sun.jndi.fscontext.RefFSContextFactory");
+        environment.put(Context.PROVIDER_URL, "file:" + Path.of("conf").toAbsolutePath());
 
-        Properties configurationProperties = new Properties();
-        configurationProperties.put(Context.INITIAL_CONTEXT_FACTORY, "com.sun.jndi.fscontext.RefFSContextFactory");
-        configurationProperties.put(Context.PROVIDER_URL, "file:./conf/");
-
-        try (InitialDirContextCloseable context = new InitialDirContextCloseable(configurationProperties);
-             FileReader fileReader = new FileReader(context.lookup("app.conf").toString())) {
-            properties.load(fileReader);
-        } catch (NamingException | IOException e) {
-            logger.log(Level.SEVERE, "Konfiguraciju nije moguće pročitati!", e);
+        try (InitialDirContextCloseable context = new InitialDirContextCloseable(environment);
+             Reader reader = Files.newBufferedReader(Path.of(context.lookup(CONFIGURATION_FILE).toString()))) {
+            Properties properties = new Properties();
+            properties.load(reader);
+            return new ConfigurationReader(properties);
         }
     }
 
-    public static String getStringValueForKey(ConfigurationKey key) {
-        return (String) properties.get(key.getKey());
+    public String getString(ConfigurationKey key) {
+        String value = properties.getProperty(key.getKey());
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("U conf/app.conf nedostaje ključ " + key.getKey());
+        }
+        return value.strip();
     }
 
-    public static Integer getIntegerValueForKey(ConfigurationKey key) {
-        return Integer.valueOf((String) properties.get(key.getKey()));
+    public int getInt(ConfigurationKey key) {
+        try {
+            return Integer.parseInt(getString(key));
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException("Ključ " + key.getKey() + " u conf/app.conf mora biti broj", e);
+        }
     }
 }

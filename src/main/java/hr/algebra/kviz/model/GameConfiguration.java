@@ -1,12 +1,13 @@
 package hr.algebra.kviz.model;
 
-import lombok.Data;
+/** Postavke igre koje se čitaju iz xml/gameConfiguration.xml i zapisuju u nju. */
+public record GameConfiguration(int questionsPerGame, int secondsPerQuestion) {
 
-/**
- * Postavke igre koje se čitaju iz xml/gameConfiguration.xml i zapisuju u nju.
- */
-@Data
-public class GameConfiguration {
-    private Integer questionsPerGame = 10;
-    private Integer secondsPerQuestion = 15;
+    public static final GameConfiguration DEFAULT = new GameConfiguration(10, 15);
+
+    public GameConfiguration {
+        if (questionsPerGame <= 0 || secondsPerQuestion <= 0) {
+            throw new IllegalArgumentException("Broj pitanja i vrijeme po pitanju moraju biti veći od 0");
+        }
+    }
 }

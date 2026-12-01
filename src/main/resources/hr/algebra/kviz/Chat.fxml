@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="hr.algebra.kviz.controller.ChatController" fx:id="chatRoot" styleClass="chat-pane" spacing="6">
+    <Label text="Chat" styleClass="chat-title"/>
+    <TextArea fx:id="messagesArea" editable="false" wrapText="true" prefHeight="110"/>
+    <HBox spacing="8">
+        <TextField fx:id="messageField" onAction="#send" promptText="Poruka…" HBox.hgrow="ALWAYS"/>
+        <Button fx:id="sendButton" onAction="#send" text="Pošalji"/>
+    </HBox>
+</VBox>

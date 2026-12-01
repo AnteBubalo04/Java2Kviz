@@ -1,23 +1,14 @@
 package hr.algebra.kviz.model;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
 import java.io.Serializable;
 
 /**
  * Jedan potez: odgovor igrača na jedno pitanje. Šalje se protivniku preko socketa
- * i zapisuje u XML (replay) i u .dat datoteku (zadnji potez).
+ * i zapisuje u XML datoteku za replay.
  */
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
-public class GameMove implements Serializable {
-    private PlayerType playerType;
-    private Integer questionIndex;
-    private String question;
-    private String answer;
-    private Boolean correct;
-    private Integer points;
+public record GameMove(PlayerType player, int questionIndex, String question, String answer,
+                       boolean correct, int points) implements Serializable {
+
+    /** Odgovor koji se bilježi kad igraču istekne vrijeme. */
+    public static final String NO_ANSWER = "-";
 }

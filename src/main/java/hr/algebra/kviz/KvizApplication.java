@@ -1,138 +1,80 @@
 package hr.algebra.kviz;
 
+import hr.algebra.kviz.chat.ChatServer;
+import hr.algebra.kviz.controller.ChatController;
 import hr.algebra.kviz.controller.KvizMainController;
 import hr.algebra.kviz.jndi.ConfigurationKey;
 import hr.algebra.kviz.jndi.ConfigurationReader;
-import hr.algebra.kviz.model.GameMove;
-import hr.algebra.kviz.model.GameState;
-import hr.algebra.kviz.model.LoggedInPlayerGameContext;
 import hr.algebra.kviz.model.PlayerType;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.stage.Stage;
 
+import javax.naming.NamingException;
 import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.io.Serializable;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
+/**
+ * Pokretanje: {@code mvnw javafx:run} (jedan igrač) ili
+ * {@code mvnw javafx:run -Djavafx.args=PLAYER_1} / {@code -Djavafx.args=PLAYER_2} (mrežna igra).
+ */
 public class KvizApplication extends Application {
 
-    public static final LoggedInPlayerGameContext loggedInPlayer = new LoggedInPlayerGameContext();
-    private static final Logger logger = Logger.getLogger(KvizApplication.class.getName());
+    private KvizMainController controller;
 
     @Override
     public void start(Stage stage) throws IOException {
+        PlayerType playerType;
+        String host;
+        int gamePort;
+        int rmiPort;
+        try {
+            playerType = PlayerType.fromArgs(getParameters().getRaw());
+            ConfigurationReader configuration = ConfigurationReader.load();
+            host = configuration.getString(ConfigurationKey.HOSTNAME);
+            gamePort = configuration.getInt(ConfigurationKey.GAME_SERVER_PORT);
+            rmiPort = configuration.getInt(ConfigurationKey.RMI_PORT);
+        } catch (IllegalArgumentException | IllegalStateException | NamingException | IOException e) {
+            showStartupError(e.getMessage());
+            return;
+        }
+
+        // Igrač 1 je ujedno i RMI poslužitelj chata, pa nije potreban zaseban program.
+        if (playerType == PlayerType.PLAYER_1) {
+            ChatServer.start(rmiPort);
+        }
+
         FXMLLoader fxmlLoader = new FXMLLoader(KvizApplication.class.getResource("MainScreen.fxml"));
-        Scene scene = new Scene(fxmlLoader.load(), 700, 750);
-        stage.setTitle("Java2 Kviz - " + loggedInPlayer.getPlayerType());
+        // Kontrolere stvaramo sami i predajemo im ovisnosti kroz konstruktor (umjesto statičkih varijabli).
+        fxmlLoader.setControllerFactory(type -> type == ChatController.class
+                ? new ChatController(playerType, host, rmiPort)
+                : new KvizMainController(getHostServices(), playerType, host, gamePort));
+        Scene scene = new Scene(fxmlLoader.load());
+        controller = fxmlLoader.getController();
+        stage.setTitle("Java2 Kviz — " + playerType.label());
         stage.setScene(scene);
         stage.show();
-
-        if (loggedInPlayer.isMultiplayer()) {
-            Integer port = PlayerType.PLAYER_1.equals(loggedInPlayer.getPlayerType())
-                    ? ConfigurationReader.getIntegerValueForKey(ConfigurationKey.PLAYER_1_SERVER_PORT)
-                    : ConfigurationReader.getIntegerValueForKey(ConfigurationKey.PLAYER_2_SERVER_PORT);
-
-            Thread serverThread = new Thread(() -> acceptRequests(port));
-            // daemon dretva ne drži aplikaciju živom nakon zatvaranja prozora
-            serverThread.setDaemon(true);
-            serverThread.start();
-        }
     }
 
-    /**
-     * Tip igrača zadaje se kao argument: SINGLE_PLAYER, PLAYER_1 ili PLAYER_2.
-     */
+    @Override
+    public void stop() {
+        if (controller != null) {
+            controller.shutdown();
+        }
+        ChatServer.stop();
+    }
+
+    private static void showStartupError(String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR, message);
+        alert.setTitle("Java2 Kviz");
+        alert.setHeaderText("Aplikacija nije pokrenuta");
+        alert.showAndWait();
+        Platform.exit();
+    }
+
     public static void main(String[] args) {
-        String playerTypeArgument = args.length > 0 ? args[0] : PlayerType.SINGLE_PLAYER.name();
-
-        boolean playerTypeExists = false;
-        for (PlayerType playerType : PlayerType.values()) {
-            if (playerType.name().equals(playerTypeArgument)) {
-                playerTypeExists = true;
-                break;
-            }
-        }
-
-        if (!playerTypeExists) {
-            logger.log(Level.SEVERE, "Nepostojeći tip igrača: {0}", playerTypeArgument);
-            System.exit(0);
-        }
-
-        loggedInPlayer.setPlayerType(PlayerType.valueOf(playerTypeArgument));
-        launch();
-    }
-
-    // ------------------------------------------------------------ server: primanje poruka od protivnika
-
-    private static void acceptRequests(Integer port) {
-        try (ServerSocket serverSocket = new ServerSocket(port)) {
-            logger.log(Level.INFO, "Server listening on port: {0}", serverSocket.getLocalPort());
-
-            while (true) {
-                Socket clientSocket = serverSocket.accept();
-                logger.log(Level.INFO, "Client connected from port {0}", clientSocket.getPort());
-                new Thread(() -> processSerializableClient(clientSocket)).start();
-            }
-        } catch (IOException e) {
-            logger.log(Level.SEVERE, "Server socket error", e);
-        }
-    }
-
-    /**
-     * Protivnik šalje GameState (nova igra) ili GameMove (odgovor na pitanje).
-     */
-    private static void processSerializableClient(final Socket clientSocket) {
-        try (clientSocket;
-             ObjectInputStream ois = new ObjectInputStream(clientSocket.getInputStream());
-             ObjectOutputStream oos = new ObjectOutputStream(clientSocket.getOutputStream())) {
-
-            Object receivedObject = ois.readObject();
-
-            if (receivedObject instanceof GameState gameState) {
-                logger.info("New game received from Player 1");
-                KvizMainController.startGameFromOpponent(gameState);
-            } else if (receivedObject instanceof GameMove gameMove) {
-                logger.log(Level.INFO, "Game move received: {0}", gameMove);
-                KvizMainController.opponentAnswered(gameMove);
-            }
-
-            oos.writeObject("Success");
-        } catch (IOException | ClassNotFoundException e) {
-            logger.log(Level.SEVERE, "Error while receiving data from the opponent", e);
-        }
-    }
-
-    // ------------------------------------------------------------ klijent: slanje poruka protivniku
-
-    /**
-     * Šalje objekt drugom igraču: Igrač 1 šalje na port Igrača 2 i obrnuto.
-     */
-    public static void sendRequest(final Serializable data) {
-        Integer opponentPort = PlayerType.PLAYER_1.equals(loggedInPlayer.getPlayerType())
-                ? ConfigurationReader.getIntegerValueForKey(ConfigurationKey.PLAYER_2_SERVER_PORT)
-                : ConfigurationReader.getIntegerValueForKey(ConfigurationKey.PLAYER_1_SERVER_PORT);
-
-        try (Socket clientSocket = new Socket(
-                ConfigurationReader.getStringValueForKey(ConfigurationKey.HOSTNAME), opponentPort)) {
-            logger.info("Client is connecting to " + clientSocket.getInetAddress() + ":" + clientSocket.getPort());
-            sendSerializableRequest(clientSocket, data);
-        } catch (IOException | ClassNotFoundException e) {
-            logger.log(Level.WARNING, "Protivnik nije dostupan", e);
-        }
-    }
-
-    private static void sendSerializableRequest(Socket client, Serializable data)
-            throws IOException, ClassNotFoundException {
-        ObjectOutputStream oos = new ObjectOutputStream(client.getOutputStream());
-        ObjectInputStream ois = new ObjectInputStream(client.getInputStream());
-        oos.writeObject(data);
-        logger.log(Level.INFO, "Object value read: {0}", ois.readObject());
+        launch(args);
     }
 }

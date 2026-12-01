@@ -1,15 +1,14 @@
 package hr.algebra.kviz.jndi;
 
+/** Ključevi iz konfiguracijske datoteke conf/app.conf. */
 public enum ConfigurationKey {
-
-    PLAYER_1_SERVER_PORT("player.one.server.port"),
-    PLAYER_2_SERVER_PORT("player.two.server.port"),
     HOSTNAME("host.name"),
+    GAME_SERVER_PORT("game.server.port"),
     RMI_PORT("rmi.server.port");
 
     private final String key;
 
-    ConfigurationKey(final String key) {
+    ConfigurationKey(String key) {
         this.key = key;
     }
 
