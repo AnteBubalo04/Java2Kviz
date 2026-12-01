@@ -1,0 +1,5 @@
+# Git sprema tekstualne datoteke s LF prijelomima redaka; Windows skripte ostaju CRLF.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.jar binary
+*.png binary
