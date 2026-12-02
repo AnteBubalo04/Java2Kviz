@@ -1,4 +1,4 @@
-package hr.algebra.kviz.chat;
+package hr.algebra.kviz.rmi;
 
 import java.rmi.Remote;
 import java.rmi.RemoteException;

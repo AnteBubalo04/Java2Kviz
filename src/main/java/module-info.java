@@ -8,6 +8,6 @@ module hr.algebra.kviz {
 
     opens hr.algebra.kviz.controller to javafx.fxml;
     exports hr.algebra.kviz;
-    // RMI za udaljeno sučelje stvara posrednika (proxy), zato paket chata mora biti izvezen
-    exports hr.algebra.kviz.chat;
+    // RMI za udaljena sučelja stvara posrednika (proxy), zato paket rmi mora biti izvezen
+    exports hr.algebra.kviz.rmi;
 }

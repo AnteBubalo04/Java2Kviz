@@ -48,11 +48,11 @@
     -fx-font-weight: bold;
 }
 
-.chat-pane {
+.lobby-pane {
     -fx-padding: 0 40 10 40;
 }
 
-.chat-title {
+.lobby-title {
     -fx-font-weight: bold;
 }
 

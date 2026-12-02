@@ -155,7 +155,7 @@ public final class DocumentationGenerator {
 
     /** Skraćuje puno ime tipa: {@code java.util.List<hr.algebra.kviz.model.Question>} → {@code List<Question>}. */
     private static String typeName(Type type) {
-        return type.getTypeName().replaceAll("\\b([a-z][a-z0-9_]*\\.)+", "").replace('$', '.');
+        return type.getTypeName().replaceAll("\\b(?:[a-z][a-z0-9_]*+\\.)++", "").replace('$', '.');
     }
 
     private static String escape(String text) {

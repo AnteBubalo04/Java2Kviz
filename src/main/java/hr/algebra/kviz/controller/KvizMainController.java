@@ -51,7 +51,7 @@ public class KvizMainController {
     @FXML
     private MenuItem saveGameMenuItem;
     @FXML
-    private ChatController chatController; // kontroler uključenog Chat.fxml-a (fx:id="chat")
+    private LobbyController lobbyController; // kontroler uključenog Lobby.fxml-a (fx:id="lobby")
 
     private final QuizGame game;
     private final QuizTexts texts;
@@ -99,16 +99,18 @@ public class KvizMainController {
         }
     }
 
+    /** U mrežnoj igri prvo se s popisa igrača koji su online bira suigrač, a zatim se učitavaju pitanja. */
     @FXML
     private void newGame() {
-        backgroundTasks.run(this::createNewGame, this::startAndShare, "Pokretanje igre");
+        if (lobbyController.chooseOpponent().isPresent()) {
+            backgroundTasks.run(this::createNewGame, this::startAndShare, "Pokretanje igre");
+        }
     }
 
     @FXML
     private void saveGame() {
         try {
-            // stavka izbornika je zaključana dok igra nije pokrenuta, pa snimka stanja uvijek postoji
-            gameStateRepository.save(game.snapshot().orElseThrow());
+            gameStateRepository.save(game.snapshot().orElseThrow()); // stavka je zaključana dok igra ne krene
             DialogUtils.showInformation("Spremanje igre", "Igra je spremljena.");
         } catch (IOException e) {
             BackgroundTasks.showError("Spremanje igre", e);
@@ -144,7 +146,7 @@ public class KvizMainController {
     public void shutdown() {
         clock.stop();
         networkSession.close();
-        chatController.shutdown();
+        lobbyController.shutdown();
         backgroundTasks.close();
         moveRepository.close();
     }
@@ -180,9 +182,7 @@ public class KvizMainController {
 
     /** Nakon ponovnog spajanja Igrač 1 šalje igru koja je u tijeku, pa oba igrača nastavljaju isto pitanje. */
     private void resendGame() {
-        if (game.isInProgress()) {
-            game.snapshot().ifPresent(this::startAndShare);
-        }
+        game.snapshot().filter(_ -> game.isInProgress()).ifPresent(this::startAndShare);
     }
 
     /** Odgovor (ili {@code null} kad istekne vrijeme) bilježi se u modelu i šalje protivniku. */

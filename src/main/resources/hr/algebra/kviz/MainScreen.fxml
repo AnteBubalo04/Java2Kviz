@@ -42,7 +42,7 @@
     </center>
     <bottom>
         <VBox>
-            <fx:include fx:id="chat" source="Chat.fxml"/>
+            <fx:include fx:id="lobby" source="Lobby.fxml"/>
             <Label fx:id="statusLabel" styleClass="status-bar" maxWidth="Infinity"/>
         </VBox>
     </bottom>

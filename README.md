@@ -13,7 +13,7 @@ Potrebno: **JDK 25**. Maven nije potrebno instalirati (koristi se Maven Wrapper)
 | Konfiguracija | Što pokreće |
 |---|---|
 | `Kviz - jedan igrac` | igra za jednog igrača |
-| `Kviz - Igrac 1` | igrač 1 (ujedno i RMI poslužitelj chata) |
+| `Kviz - Igrac 1` | igrač 1 (ujedno i RMI poslužitelj za chat i popis igrača) |
 | `Kviz - Igrac 2` | igrač 2 |
 
 **Iz terminala** (svaki igrač u svom terminalu, redoslijed pokretanja nije bitan):
@@ -30,12 +30,12 @@ Adresa i portovi su u `conf/app.conf`. Za igru na dva računala `host.name` post
 
 ## Kako se igra
 
-1. Pokreni oba igrača. U statusnoj traci piše „Protivnik je spojen“.
-2. **Bilo koji igrač** odabere *Igra → Nova igra*. Oba igrača dobivaju ista pitanja.
+1. Pokreni oba igrača i upiši nadimak. U statusnoj traci piše „Protivnik je spojen“, a desno dolje je popis igrača koji su online.
+2. **Bilo koji igrač** odabere *Igra → Nova igra* i s popisa igrača odabere suigrača. Oba igrača dobivaju ista pitanja.
 3. Svaki igrač odabere odgovor. Rezultat se **ne prikazuje odmah**: kad odgovore oba igrača
    (ili istekne vrijeme), obojici se u isto vrijeme prikažu točan odgovor i bodovi.
 4. Nakon 3 sekunde slijedi sljedeće pitanje. Na kraju se prikazuje pobjednik.
-5. Chat na dnu ekrana radi prije, za vrijeme i nakon igre.
+5. Chat i popis igrača na dnu ekrana rade prije, za vrijeme i nakon igre.
 
 Bodovi: točan odgovor donosi 500 bodova i do 500 bodova za brzinu. Netočan odgovor ili isteklo vrijeme donose 0.
 
@@ -46,7 +46,7 @@ Bodovi: točan odgovor donosi 500 bodova i do 500 bodova za brzinu. Netočan odg
 | I1–I3 | hijerarhija pitanja (`Question` → `MultipleChoiceQuestion`, `TrueFalseQuestion`), model igre s JavaFX properties, MVC, bindingi, CSS pseudo-klase | `model/`, `controller/`, `kviz.css` |
 | I4 | mreža u virtualnim nitima, učitavanje u pozadini (`CompletableFuture`), zapis poteza u jednoj niti uz `ReentrantLock` | `network/`, `utils/BackgroundTasks`, `repository/GameMoveRepository` |
 | I5 | spremanje i učitavanje igre serijalizacijom (`game/save.dat`), HTML dokumentacija refleksijom (`doc/documentation.html`) | `repository/GameStateRepository`, `documentation/` |
-| I6 | jedna trajna TCP veza s ponovnim spajanjem i `ObjectInputFilter`; chat preko RMI-ja koji se pronalazi JNDI-jem; konfiguracija preko JNDI-ja | `network/`, `chat/`, `jndi/` |
+| I6 | jedna trajna TCP veza s ponovnim spajanjem i `ObjectInputFilter`; odabir suigrača s popisa igrača i chat preko RMI-ja koji se pronalazi JNDI-jem; konfiguracija preko JNDI-ja | `network/`, `rmi/`, `jndi/` |
 | I7 | pitanja se čitaju SAX parserom; postavke se čitaju i zapisuju DOM-om; potezi se zapisuju DOM-om i provjeravaju DTD-om (replay) | `repository/`, `xml/` |
 
 Datoteke koje aplikacija stvara pri radu (`game/`, `doc/`, `xml/gameMoves-*.xml`) nisu u repozitoriju.

@@ -1,16 +1,17 @@
 package hr.algebra.kviz;
 
-import hr.algebra.kviz.chat.ChatServer;
-import hr.algebra.kviz.controller.ChatController;
 import hr.algebra.kviz.controller.KvizMainController;
+import hr.algebra.kviz.controller.LobbyController;
 import hr.algebra.kviz.jndi.ConfigurationKey;
 import hr.algebra.kviz.jndi.ConfigurationReader;
 import hr.algebra.kviz.model.PlayerType;
+import hr.algebra.kviz.rmi.RmiServer;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
+import javafx.scene.control.TextInputDialog;
 import javafx.stage.Stage;
 
 import javax.naming.NamingException;
@@ -41,19 +42,20 @@ public class KvizApplication extends Application {
             return;
         }
 
-        // Igrač 1 je ujedno i RMI poslužitelj chata, pa nije potreban zaseban program.
+        // Igrač 1 je ujedno i RMI poslužitelj (chat i popis igrača), pa nije potreban zaseban program.
         if (playerType == PlayerType.PLAYER_1) {
-            ChatServer.start(rmiPort);
+            RmiServer.start(rmiPort);
         }
+        String nickname = askNickname(playerType);
 
         FXMLLoader fxmlLoader = new FXMLLoader(KvizApplication.class.getResource("MainScreen.fxml"));
         // Kontrolere stvaramo sami i predajemo im ovisnosti kroz konstruktor (umjesto statičkih varijabli).
-        fxmlLoader.setControllerFactory(type -> type == ChatController.class
-                ? new ChatController(playerType, host, rmiPort)
+        fxmlLoader.setControllerFactory(type -> type == LobbyController.class
+                ? new LobbyController(playerType, nickname, host, rmiPort)
                 : new KvizMainController(getHostServices(), playerType, host, gamePort));
         Scene scene = new Scene(fxmlLoader.load());
         controller = fxmlLoader.getController();
-        stage.setTitle("Java2 Kviz — " + playerType.label());
+        stage.setTitle("Java2 Kviz — " + playerType.label() + (playerType.isNetworked() ? " (" + nickname + ")" : ""));
         stage.setScene(scene);
         stage.show();
     }
@@ -63,7 +65,19 @@ public class KvizApplication extends Application {
         if (controller != null) {
             controller.shutdown();
         }
-        ChatServer.stop();
+        RmiServer.stop();
+    }
+
+    /** Nadimak pod kojim se igrač vidi na popisu igrača i u chatu; bez upisa ostaje "Igrač 1" ili "Igrač 2". */
+    private static String askNickname(PlayerType playerType) {
+        if (!playerType.isNetworked()) {
+            return playerType.label();
+        }
+        TextInputDialog dialog = new TextInputDialog(playerType.label());
+        dialog.setTitle("Java2 Kviz");
+        dialog.setHeaderText(null);
+        dialog.setContentText("Tvoj nadimak:");
+        return dialog.showAndWait().map(String::strip).filter(name -> !name.isEmpty()).orElse(playerType.label());
     }
 
     private static void showStartupError(String message) {
