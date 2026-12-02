@@ -12,14 +12,14 @@ import java.util.Optional;
 
 /**
  * Model igre (MVC): pitanja, bodovi i faza igre. Stanje je u JavaFX properties, pa se sučelje
- * samo osvježava preko bindinga. Rezultat pitanja otkriva se tek kad odgovore OBA igrača.
+ * samo osvježava preko bindinga. Rezultat pitanja otkriva se tek kad odgovore oba igrača.
  */
 public class QuizGame {
 
     public static final int POINTS_FOR_CORRECT_ANSWER = 500;
     public static final int MAX_SPEED_BONUS = 500;
 
-    private final PlayerType me;
+    private final PlayerType playerType;
     private final ReadOnlyObjectWrapper<GamePhase> phase = new ReadOnlyObjectWrapper<>(GamePhase.NOT_STARTED);
     private final ReadOnlyObjectWrapper<Question> currentQuestion = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyIntegerWrapper questionIndex = new ReadOnlyIntegerWrapper();
@@ -32,8 +32,8 @@ public class QuizGame {
     private int secondsPerQuestion = 1;
     private GameMove myMove;
 
-    public QuizGame(PlayerType me) {
-        this.me = me;
+    public QuizGame(PlayerType playerType) {
+        this.playerType = playerType;
     }
 
     public void start(GameState state) {
@@ -64,7 +64,7 @@ public class QuizGame {
         Question question = currentQuestion.get();
         boolean correct = question.isCorrect(answer);
         int points = correct ? POINTS_FOR_CORRECT_ANSWER + MAX_SPEED_BONUS * secondsLeft.get() / secondsPerQuestion : 0;
-        myMove = new GameMove(me, questionIndex.get(), question.getText(),
+        myMove = new GameMove(playerType, questionIndex.get(), question.getText(),
                 answer == null ? GameMove.NO_ANSWER : answer, correct, points);
         phase.set(GamePhase.WAITING_FOR_OPPONENT);
         revealIfEveryoneAnswered();
@@ -123,7 +123,7 @@ public class QuizGame {
 
     private void revealIfEveryoneAnswered() {
         GameMove opponentMove = opponentMoves.get(questionIndex.get());
-        if (phase.get() != GamePhase.WAITING_FOR_OPPONENT || (me.isNetworked() && opponentMove == null)) {
+        if (phase.get() != GamePhase.WAITING_FOR_OPPONENT || (playerType.isNetworked() && opponentMove == null)) {
             return;
         }
         addPoints(myMove);

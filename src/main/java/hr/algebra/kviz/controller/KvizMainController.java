@@ -10,9 +10,9 @@ import hr.algebra.kviz.network.ConnectionStatus;
 import hr.algebra.kviz.repository.GameConfigurationRepository;
 import hr.algebra.kviz.repository.GameStateRepository;
 import hr.algebra.kviz.repository.QuestionRepository;
-import hr.algebra.kviz.utils.BackgroundTasks;
 import hr.algebra.kviz.utils.DialogUtils;
 import javafx.application.HostServices;
+import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -49,8 +49,9 @@ public class KvizMainController {
     private MenuItem loadGameMenuItem;
     @FXML
     private MenuItem saveGameMenuItem;
+    /** Kontroler uključenog Lobby.fxml-a: ime polja je fx:id ("lobby") + "Controller". */
     @FXML
-    private LobbyController lobbyController; // kontroler uključenog Lobby.fxml-a (fx:id="lobby")
+    private LobbyController lobbyController;
 
     private final QuizGame game;
     private final QuizTexts texts;
@@ -60,7 +61,6 @@ public class KvizMainController {
     private final GameStateRepository gameStateRepository = new GameStateRepository();
     private final GameConfigurationRepository configurationRepository = new GameConfigurationRepository();
     private final QuestionRepository questionRepository = new QuestionRepository();
-    private final BackgroundTasks backgroundTasks = new BackgroundTasks();
     private final ToolsMenu toolsMenu;
 
     public KvizMainController(HostServices hostServices, PlayerType playerType, String host, int gamePort) {
@@ -69,7 +69,7 @@ public class KvizMainController {
         this.networkSession = new NetworkSession(playerType, host, gamePort, this::onMessage, this::resendGame);
         this.view = new QuizView(game, networkSession);
         this.clock = new RoundClock(game, () -> submitAnswer(null));
-        this.toolsMenu = new ToolsMenu(hostServices, backgroundTasks, configurationRepository);
+        this.toolsMenu = new ToolsMenu(hostServices, configurationRepository);
     }
 
     @FXML
@@ -96,21 +96,33 @@ public class KvizMainController {
         }
     }
 
-    /** U mrežnoj igri prvo se s popisa igrača koji su online bira suigrač, a zatim se učitavaju pitanja. */
+    /** U mrežnoj igri prvo se s popisa igrača bira suigrač, a pitanja se zatim učitavaju u pozadinskoj niti. */
     @FXML
     private void newGame() {
-        if (lobbyController.chooseOpponent().isPresent()) {
-            backgroundTasks.run(this::createNewGame, this::startAndShare, "Pokretanje igre");
+        if (lobbyController.chooseOpponent().isEmpty()) {
+            return;
         }
+        Task<GameState> task = new Task<>() {
+            @Override
+            protected GameState call() throws IOException {
+                GameConfiguration configuration = configurationRepository.load();
+                return new GameState(questionRepository.loadRandomQuestions(configuration.questionsPerGame()), 0,
+                        configuration.secondsPerQuestion(), 0, 0);
+            }
+        };
+        task.setOnSucceeded(_ -> startAndShare(task.getValue()));
+        task.setOnFailed(_ -> showError("Nova igra", "Igru nije moguće pokrenuti", task.getException()));
+        Thread.ofVirtual().start(task);
     }
 
     @FXML
     private void saveGame() {
         try {
-            gameStateRepository.save(game.snapshot().orElseThrow()); // stavka je zaključana dok igra ne krene
+            // stavka izbornika je zaključana dok igra ne krene, pa stanje igre uvijek postoji
+            gameStateRepository.save(game.snapshot().orElseThrow());
             DialogUtils.showInformation("Spremanje igre", "Igra je spremljena.");
         } catch (IOException e) {
-            BackgroundTasks.showError("Spremanje igre", e);
+            showError("Spremanje igre", "Igru nije moguće spremiti", e);
         }
     }
 
@@ -120,7 +132,7 @@ public class KvizMainController {
             gameStateRepository.load().ifPresentOrElse(this::startAndShare,
                     () -> DialogUtils.showInformation("Učitavanje igre", "Ne postoji spremljena igra."));
         } catch (IOException e) {
-            BackgroundTasks.showError("Učitavanje igre", e);
+            showError("Učitavanje igre", "Igru nije moguće učitati", e);
         }
     }
 
@@ -139,13 +151,6 @@ public class KvizMainController {
         clock.stop();
         networkSession.close();
         lobbyController.shutdown();
-        backgroundTasks.close();
-    }
-
-    private GameState createNewGame() throws IOException {
-        GameConfiguration configuration = configurationRepository.load();
-        return new GameState(questionRepository.loadRandomQuestions(configuration.questionsPerGame()), 0,
-                configuration.secondsPerQuestion(), 0, 0);
     }
 
     /** Igra kreće kod ovog igrača, a ista igra (ista pitanja) šalje se protivniku. */
@@ -170,7 +175,9 @@ public class KvizMainController {
 
     /** Nakon ponovnog spajanja Igrač 1 šalje igru koja je u tijeku, pa oba igrača nastavljaju isto pitanje. */
     private void resendGame() {
-        game.snapshot().filter(_ -> game.isInProgress()).ifPresent(this::startAndShare);
+        if (game.isInProgress()) {
+            game.snapshot().ifPresent(this::startAndShare);
+        }
     }
 
     /** Odgovor (ili {@code null} kad istekne vrijeme) bilježi se u modelu i šalje protivniku. */
@@ -182,5 +189,10 @@ public class KvizMainController {
         if (phase == GamePhase.FINISHED) {
             DialogUtils.showInformation("Kraj igre", texts.finalResult());
         }
+    }
+
+    static void showError(String title, String message, Throwable error) {
+        log.error(message, error);
+        DialogUtils.showError(title, message + ": " + error.getMessage());
     }
 }

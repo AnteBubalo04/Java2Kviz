@@ -3,7 +3,8 @@ package hr.algebra.kviz.controller;
 import hr.algebra.kviz.model.PlayerType;
 import hr.algebra.kviz.rmi.RmiClient;
 import hr.algebra.kviz.utils.DialogUtils;
-import javafx.application.Platform;
+import javafx.concurrent.ScheduledService;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ChoiceDialog;
@@ -11,7 +12,12 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
+import javafx.util.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import javax.naming.NamingException;
+import java.rmi.RemoteException;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,6 +26,8 @@ import java.util.Optional;
  * Radi prije, za vrijeme i nakon igre. U igri za jednog igrača se ne prikazuje.
  */
 public class LobbyController {
+
+    private static final Logger log = LoggerFactory.getLogger(LobbyController.class);
 
     @FXML
     private HBox lobbyRoot;
@@ -35,11 +43,23 @@ public class LobbyController {
     private final PlayerType playerType;
     private final String nickname;
     private final RmiClient client;
+    /** Svake sekunde u pozadinskoj niti dohvaća poruke i igrače, a rezultat prikazuje u JavaFX niti. */
+    private final ScheduledService<RmiClient.Update> refresher = new ScheduledService<>() {
+        @Override
+        protected Task<RmiClient.Update> createTask() {
+            return new Task<>() {
+                @Override
+                protected RmiClient.Update call() throws NamingException, RemoteException {
+                    return client.fetch();
+                }
+            };
+        }
+    };
 
     public LobbyController(PlayerType playerType, String nickname, String host, int rmiPort) {
         this.playerType = playerType;
         this.nickname = nickname;
-        this.client = new RmiClient(host, rmiPort, nickname, update -> Platform.runLater(() -> show(update)));
+        this.client = new RmiClient(host, rmiPort, nickname);
     }
 
     @FXML
@@ -47,7 +67,10 @@ public class LobbyController {
         lobbyRoot.setVisible(playerType.isNetworked());
         lobbyRoot.setManaged(playerType.isNetworked());
         if (playerType.isNetworked()) {
-            client.start();
+            refresher.setPeriod(Duration.seconds(1));
+            refresher.setOnSucceeded(_ -> show(refresher.getValue()));
+            refresher.setOnFailed(_ -> showDisconnected());
+            refresher.start();
         }
     }
 
@@ -55,7 +78,7 @@ public class LobbyController {
     private void send() {
         String text = messageField.getText().strip();
         if (!text.isEmpty()) {
-            client.send(text);
+            sendMessage(text);
             messageField.clear();
         }
     }
@@ -78,23 +101,43 @@ public class LobbyController {
         dialog.setHeaderText(null);
         dialog.setContentText("Igraj protiv:");
         Optional<String> opponent = dialog.showAndWait();
-        opponent.ifPresent(name -> client.send("pokrenuo je igru sa suigračem " + name));
+        opponent.ifPresent(name -> sendMessage("pokrenuo je igru sa suigračem " + name));
         return opponent;
     }
 
     public void shutdown() {
-        client.close();
+        refresher.cancel();
+        client.unregister();
+    }
+
+    /** Poruka se šalje u pozadinskoj (virtualnoj) niti, kako RMI poziv ne bi zaustavio sučelje. */
+    private void sendMessage(String message) {
+        Task<Void> task = new Task<>() {
+            @Override
+            protected Void call() throws RemoteException {
+                client.sendMessage(message);
+                return null;
+            }
+        };
+        task.setOnFailed(_ -> log.warn("Poruka nije poslana: {}", task.getException().getMessage()));
+        Thread.ofVirtual().start(task);
     }
 
     private void show(RmiClient.Update update) {
-        boolean available = client.isConnected();
-        messageField.setDisable(!available);
-        sendButton.setDisable(!available);
+        messageField.setDisable(false);
+        sendButton.setDisable(false);
         playersList.getItems().setAll(update.players());
-        String text = available ? String.join("\n", update.messages()) : "Chat se spaja…";
+        String text = String.join("\n", update.messages());
         if (!text.equals(messagesArea.getText())) {
             messagesArea.setText(text);
             messagesArea.setScrollTop(Double.MAX_VALUE);
         }
+    }
+
+    private void showDisconnected() {
+        messageField.setDisable(true);
+        sendButton.setDisable(true);
+        playersList.getItems().clear();
+        messagesArea.setText("Chat se spaja…");
     }
 }

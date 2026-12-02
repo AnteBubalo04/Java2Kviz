@@ -9,100 +9,76 @@ import javax.naming.NamingException;
 import java.rmi.RemoteException;
 import java.util.Hashtable;
 import java.util.List;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
 /**
- * Klijent RMI servisa (chat i popis igrača). Servise pronalazi preko JNDI-ja (adresa {@code rmi://host:port}),
- * prijavi igrača na popis i svake sekunde u pozadinskoj niti dohvaća poruke i igrače.
- * Ako poslužitelj još nije pokrenut, pokušava ponovno.
+ * Klijent RMI servisa (chat i popis igrača). Servise pronalazi preko JNDI-ja (adresa {@code rmi://host:port})
+ * i pri spajanju prijavi igrača na popis. Metode se pozivaju iz pozadinskih niti, zato su sinkronizirane.
  */
-public final class RmiClient implements AutoCloseable {
+public class RmiClient {
 
-    /** Što klijent zna nakon osvježavanja; dok poslužitelj nije dostupan, obje liste su prazne. */
+    /** Ono što klijent dohvati u jednom osvježavanju: sve poruke chata i igrači koji su online. */
     public record Update(List<String> messages, List<String> players) {
     }
 
     private static final Logger log = LoggerFactory.getLogger(RmiClient.class);
-    private static final String RMI_CONTEXT_FACTORY = "com.sun.jndi.rmi.registry.RegistryContextFactory";
+    private static final String INITIAL_CONTEXT_FACTORY = "com.sun.jndi.rmi.registry.RegistryContextFactory";
 
     private final String providerUrl;
     private final String nickname;
-    private final Consumer<Update> onUpdate;
-    private final ScheduledExecutorService executor =
-            Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().name("rmi").factory());
-    private volatile ChatService chat;
-    private volatile LobbyService lobby;
+    private ChatService chat;
+    private LobbyService lobby;
 
-    /** {@code onUpdate} se poziva u pozadinskoj niti. */
-    public RmiClient(String host, int port, String nickname, Consumer<Update> onUpdate) {
+    public RmiClient(String host, int port, String nickname) {
         this.providerUrl = "rmi://" + host + ":" + port;
         this.nickname = nickname;
-        this.onUpdate = onUpdate;
     }
 
-    public void start() {
-        executor.scheduleWithFixedDelay(this::refresh, 0, 1, TimeUnit.SECONDS);
-    }
-
-    public void send(String message) {
-        executor.execute(() -> {
-            try {
-                if (chat != null) {
-                    chat.sendMessage(nickname + ": " + message);
-                    refresh();
-                }
-            } catch (RemoteException e) {
-                log.warn("Poruka nije poslana: {}", e.getMessage());
-                chat = null;
-            }
-        });
-    }
-
-    public boolean isConnected() {
-        return chat != null && lobby != null;
-    }
-
-    private void refresh() {
+    /** Dohvaća poruke i igrače. Ako klijent još nije spojen, prvo se spaja na poslužitelj. */
+    public synchronized Update fetch() throws NamingException, RemoteException {
+        if (chat == null) {
+            connect();
+        }
         try {
-            if (!isConnected()) {
-                connect();
-            }
-            onUpdate.accept(new Update(chat.getMessages(), lobby.getPlayers()));
-        } catch (NamingException | RemoteException e) {
-            log.debug("RMI poslužitelj još nije dostupan: {}", e.getMessage());
+            return new Update(chat.getMessages(), lobby.getPlayers());
+        } catch (RemoteException e) {
             chat = null;
-            lobby = null;
-            onUpdate.accept(new Update(List.of(), List.of()));
+            throw e;
         }
     }
 
-    /** Oba servisa traže se preko JNDI-ja; nakon spajanja igrač se upisuje na popis igrača. */
+    public synchronized void sendMessage(String message) throws RemoteException {
+        if (chat != null) {
+            chat.sendMessage(nickname + ": " + message);
+        }
+    }
+
+    public synchronized boolean isConnected() {
+        return chat != null;
+    }
+
+    /** Odjava s popisa igrača pri zatvaranju aplikacije. */
+    public synchronized void unregister() {
+        try {
+            if (lobby != null) {
+                lobby.unregister(nickname);
+            }
+        } catch (RemoteException e) {
+            log.debug("Odjava s popisa igrača nije uspjela: {}", e.getMessage());
+        }
+    }
+
     private void connect() throws NamingException, RemoteException {
-        Hashtable<String, String> environment = new Hashtable<>();
-        environment.put(Context.INITIAL_CONTEXT_FACTORY, RMI_CONTEXT_FACTORY);
-        environment.put(Context.PROVIDER_URL, providerUrl);
-        try (InitialDirContextCloseable context = new InitialDirContextCloseable(environment)) {
-            chat = (ChatService) context.lookup(ChatService.REMOTE_OBJECT_NAME);
+        try (InitialDirContextCloseable context = new InitialDirContextCloseable(configureEnvironment())) {
             lobby = (LobbyService) context.lookup(LobbyService.REMOTE_OBJECT_NAME);
             lobby.register(nickname);
+            chat = (ChatService) context.lookup(ChatService.REMOTE_OBJECT_NAME);
         }
     }
 
-    /** Odjavljuje igrača s popisa i zaustavlja pozadinsku nit. */
-    @Override
-    public void close() {
-        executor.execute(() -> {
-            try {
-                if (lobby != null) {
-                    lobby.unregister(nickname);
-                }
-            } catch (RemoteException e) {
-                log.debug("Odjava s popisa igrača nije uspjela: {}", e.getMessage());
-            }
-        });
-        executor.shutdown();
+    private Hashtable<String, String> configureEnvironment() {
+        Hashtable<String, String> environment = new Hashtable<>();
+        environment.put(Context.INITIAL_CONTEXT_FACTORY, INITIAL_CONTEXT_FACTORY);
+        environment.put(Context.PROVIDER_URL, providerUrl);
+        return environment;
     }
 }

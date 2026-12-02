@@ -7,12 +7,10 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.util.List;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RmiTest {
 
@@ -33,30 +31,25 @@ class RmiTest {
 
     @Test
     void bothPlayersAreOnlineAndChatMessageArrives() throws Exception {
-        BlockingQueue<RmiClient.Update> seenByMarko = new LinkedBlockingQueue<>();
-        try (RmiClient ante = new RmiClient("localhost", port, "Ante", _ -> { });
-             RmiClient marko = new RmiClient("localhost", port, "Marko", seenByMarko::add)) {
-            ante.start();
-            marko.start();
+        RmiClient ante = new RmiClient("localhost", port, "Ante");
+        RmiClient marko = new RmiClient("localhost", port, "Marko");
+        ante.fetch();
+        marko.fetch();
 
-            RmiClient.Update online = waitFor(seenByMarko, update -> update.players().size() == 2);
-            assertEquals(List.of("Ante", "Marko"), online.players());
+        ante.sendMessage("bok!");
+        RmiClient.Update update = marko.fetch();
 
-            ante.send("bok!");
-            RmiClient.Update chat = waitFor(seenByMarko, update -> !update.messages().isEmpty());
-            assertEquals(List.of("Ante: bok!"), chat.messages());
-        }
+        assertTrue(update.players().containsAll(List.of("Ante", "Marko")));
+        assertEquals(List.of("Ante: bok!"), update.messages());
     }
 
-    private static RmiClient.Update waitFor(BlockingQueue<RmiClient.Update> updates, Predicate<RmiClient.Update> condition)
-            throws InterruptedException {
-        long deadline = System.currentTimeMillis() + 10_000;
-        while (System.currentTimeMillis() < deadline) {
-            RmiClient.Update update = updates.poll(1, TimeUnit.SECONDS);
-            if (update != null && condition.test(update)) {
-                return update;
-            }
-        }
-        throw new AssertionError("Očekivano stanje nije stiglo s RMI poslužitelja");
+    @Test
+    void playerLeavesTheListOnExit() throws Exception {
+        RmiClient ivana = new RmiClient("localhost", port, "Ivana");
+        ivana.fetch();
+
+        ivana.unregister();
+
+        assertFalse(new RmiClient("localhost", port, "Petra").fetch().players().contains("Ivana"));
     }
 }
