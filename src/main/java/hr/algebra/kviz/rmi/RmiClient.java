@@ -1,10 +1,10 @@
 package hr.algebra.kviz.rmi;
 
+import hr.algebra.kviz.jndi.InitialDirContextCloseable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.naming.Context;
-import javax.naming.InitialContext;
 import javax.naming.NamingException;
 import java.rmi.RemoteException;
 import java.util.Hashtable;
@@ -84,13 +84,10 @@ public final class RmiClient implements AutoCloseable {
         Hashtable<String, String> environment = new Hashtable<>();
         environment.put(Context.INITIAL_CONTEXT_FACTORY, RMI_CONTEXT_FACTORY);
         environment.put(Context.PROVIDER_URL, providerUrl);
-        Context context = new InitialContext(environment);
-        try {
+        try (InitialDirContextCloseable context = new InitialDirContextCloseable(environment)) {
             chat = (ChatService) context.lookup(ChatService.REMOTE_OBJECT_NAME);
             lobby = (LobbyService) context.lookup(LobbyService.REMOTE_OBJECT_NAME);
             lobby.register(nickname);
-        } finally {
-            context.close();
         }
     }
 
