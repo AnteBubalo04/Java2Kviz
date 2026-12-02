@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8" ?>
-<!ELEMENT GameMoves (GameMove+)>
-<!ELEMENT GameMove (Player, QuestionIndex, Question, Answer, Correct, Points)>
-<!ELEMENT Player (#PCDATA)>
-<!ELEMENT QuestionIndex (#PCDATA)>
-<!ELEMENT Question (#PCDATA)>
-<!ELEMENT Answer (#PCDATA)>
-<!ELEMENT Correct (#PCDATA)>
-<!ELEMENT Points (#PCDATA)>

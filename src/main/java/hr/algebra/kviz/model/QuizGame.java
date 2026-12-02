@@ -5,7 +5,6 @@ import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -92,14 +91,6 @@ public class QuizGame {
         int index = phase.get() == GamePhase.REVEALED ? questionIndex.get() + 1 : questionIndex.get();
         return Optional.of(new GameState(questions, Math.min(index, questions.size()), secondsPerQuestion,
                 player1Score.get(), player2Score.get()));
-    }
-
-    /** Potezi zadnjeg pitanja (za zapis u XML), prvo vlastiti pa protivnikov. */
-    public List<GameMove> roundMoves() {
-        List<GameMove> moves = new ArrayList<>();
-        moves.add(myMove);
-        Optional.ofNullable(opponentMoves.get(questionIndex.get())).ifPresent(moves::add);
-        return moves;
     }
 
     public GameMove myMove() {

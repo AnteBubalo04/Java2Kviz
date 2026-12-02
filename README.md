@@ -44,9 +44,9 @@ Bodovi: točan odgovor donosi 500 bodova i do 500 bodova za brzinu. Netočan odg
 | Ishod | Što je napravljeno | Gdje |
 |---|---|---|
 | I1–I3 | hijerarhija pitanja (`Question` → `MultipleChoiceQuestion`, `TrueFalseQuestion`), model igre s JavaFX properties, MVC, bindingi, CSS pseudo-klase | `model/`, `controller/`, `kviz.css` |
-| I4 | mreža u virtualnim nitima, učitavanje u pozadini (`CompletableFuture`), zapis poteza u jednoj niti uz `ReentrantLock` | `network/`, `utils/BackgroundTasks`, `repository/GameMoveRepository` |
+| I4 | mreža i RMI u virtualnim nitima, učitavanje u pozadini (`CompletableFuture`, `ExecutorService`), thread-safe kolekcije (`ConcurrentSkipListSet`, `CopyOnWriteArrayList`) | `network/`, `rmi/`, `utils/BackgroundTasks` |
 | I5 | spremanje i učitavanje igre serijalizacijom (`game/save.dat`), HTML dokumentacija refleksijom (`doc/documentation.html`) | `repository/GameStateRepository`, `documentation/` |
 | I6 | jedna trajna TCP veza s ponovnim spajanjem i `ObjectInputFilter`; odabir suigrača s popisa igrača i chat preko RMI-ja koji se pronalazi JNDI-jem; konfiguracija preko JNDI-ja | `network/`, `rmi/`, `jndi/` |
-| I7 | pitanja se čitaju SAX parserom; postavke se čitaju i zapisuju DOM-om; potezi se zapisuju DOM-om i provjeravaju DTD-om (replay) | `repository/`, `xml/` |
+| I7 | pitanja se čitaju SAX parserom; postavke igre se dinamički čitaju i zapisuju DOM-om (`xml/gameConfiguration.xml`) | `repository/`, `xml/` |
 
-Datoteke koje aplikacija stvara pri radu (`game/`, `doc/`, `xml/gameMoves-*.xml`) nisu u repozitoriju.
+Datoteke koje aplikacija stvara pri radu (`game/`, `doc/`) nisu u repozitoriju.

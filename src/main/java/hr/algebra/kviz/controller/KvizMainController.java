@@ -8,7 +8,6 @@ import hr.algebra.kviz.model.PlayerType;
 import hr.algebra.kviz.model.QuizGame;
 import hr.algebra.kviz.network.ConnectionStatus;
 import hr.algebra.kviz.repository.GameConfigurationRepository;
-import hr.algebra.kviz.repository.GameMoveRepository;
 import hr.algebra.kviz.repository.GameStateRepository;
 import hr.algebra.kviz.repository.QuestionRepository;
 import hr.algebra.kviz.utils.BackgroundTasks;
@@ -61,18 +60,16 @@ public class KvizMainController {
     private final GameStateRepository gameStateRepository = new GameStateRepository();
     private final GameConfigurationRepository configurationRepository = new GameConfigurationRepository();
     private final QuestionRepository questionRepository = new QuestionRepository();
-    private final GameMoveRepository moveRepository;
     private final BackgroundTasks backgroundTasks = new BackgroundTasks();
     private final ToolsMenu toolsMenu;
 
     public KvizMainController(HostServices hostServices, PlayerType playerType, String host, int gamePort) {
         this.game = new QuizGame(playerType);
         this.texts = new QuizTexts(game, playerType);
-        this.moveRepository = new GameMoveRepository(playerType);
         this.networkSession = new NetworkSession(playerType, host, gamePort, this::onMessage, this::resendGame);
         this.view = new QuizView(game, networkSession);
         this.clock = new RoundClock(game, () -> submitAnswer(null));
-        this.toolsMenu = new ToolsMenu(hostServices, backgroundTasks, moveRepository, configurationRepository);
+        this.toolsMenu = new ToolsMenu(hostServices, backgroundTasks, configurationRepository);
     }
 
     @FXML
@@ -128,11 +125,6 @@ public class KvizMainController {
     }
 
     @FXML
-    private void replayGame() {
-        toolsMenu.replay();
-    }
-
-    @FXML
     private void changeSettings() {
         toolsMenu.changeSettings();
     }
@@ -148,7 +140,6 @@ public class KvizMainController {
         networkSession.close();
         lobbyController.shutdown();
         backgroundTasks.close();
-        moveRepository.close();
     }
 
     private GameState createNewGame() throws IOException {
@@ -164,9 +155,6 @@ public class KvizMainController {
     }
 
     private void startGame(GameState state) {
-        if (state.questionIndex() == 0) {
-            moveRepository.deleteAllInBackground(); // nova igra: replay kreće ispočetka
-        }
         game.start(state);
         clock.restart();
     }
@@ -191,9 +179,7 @@ public class KvizMainController {
     }
 
     private void onPhaseChanged(GamePhase phase) {
-        if (phase == GamePhase.REVEALED) {
-            moveRepository.appendInBackground(game.roundMoves());
-        } else if (phase == GamePhase.FINISHED) {
+        if (phase == GamePhase.FINISHED) {
             DialogUtils.showInformation("Kraj igre", texts.finalResult());
         }
     }

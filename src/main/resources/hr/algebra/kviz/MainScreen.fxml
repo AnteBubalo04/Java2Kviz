@@ -13,7 +13,6 @@
                 <MenuItem fx:id="newGameMenuItem" onAction="#newGame" text="Nova igra"/>
                 <MenuItem fx:id="saveGameMenuItem" onAction="#saveGame" text="Spremi igru"/>
                 <MenuItem fx:id="loadGameMenuItem" onAction="#loadGame" text="Učitaj igru"/>
-                <MenuItem onAction="#replayGame" text="Replay zadnje igre"/>
                 <SeparatorMenuItem/>
                 <MenuItem onAction="#changeSettings" text="Postavke"/>
             </Menu>

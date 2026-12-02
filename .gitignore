@@ -6,4 +6,3 @@ out/
 # datoteke koje aplikacija stvara pri radu
 game/
 doc/
-xml/gameMoves*.xml

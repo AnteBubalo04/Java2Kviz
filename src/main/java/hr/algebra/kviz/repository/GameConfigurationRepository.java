@@ -8,6 +8,12 @@ import org.xml.sax.SAXException;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerException;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -68,8 +74,11 @@ public class GameConfigurationRepository {
             document.appendChild(root);
             root.appendChild(setting(document, QUESTIONS_PER_GAME, configuration.questionsPerGame()));
             root.appendChild(setting(document, SECONDS_PER_QUESTION, configuration.secondsPerQuestion()));
-            XmlFiles.write(document, file);
-        } catch (ParserConfigurationException e) {
+            Files.createDirectories(file.toAbsolutePath().getParent());
+            Transformer transformer = TransformerFactory.newDefaultInstance().newTransformer();
+            transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+            transformer.transform(new DOMSource(document), new StreamResult(file.toFile()));
+        } catch (ParserConfigurationException | TransformerException e) {
             throw new IOException("Konfiguraciju nije moguće zapisati", e);
         }
     }
